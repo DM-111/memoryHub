@@ -37,6 +37,34 @@ die() {
   exit 1
 }
 
+download_file() {
+  local url="$1"
+  local dest="$2"
+  local fallback_proxy="${GITHUB_FALLBACK_PROXY:-https://ghfast.top}"
+
+  if command -v curl >/dev/null 2>&1; then
+    if curl -fL --retry 2 --connect-timeout 10 -o "$dest" "$url"; then
+      return 0
+    fi
+    if [[ "$url" == https://github.com/* && -n "$fallback_proxy" ]]; then
+      log "Direct GitHub download failed, retrying via ${fallback_proxy}..."
+      curl -fL --retry 2 --connect-timeout 15 -o "$dest" "${fallback_proxy}/${url}" && return 0
+    fi
+    return 1
+  elif command -v wget >/dev/null 2>&1; then
+    if wget -q -O "$dest" "$url"; then
+      return 0
+    fi
+    if [[ "$url" == https://github.com/* && -n "$fallback_proxy" ]]; then
+      log "Direct GitHub download failed, retrying via ${fallback_proxy}..."
+      wget -q -O "$dest" "${fallback_proxy}/${url}" && return 0
+    fi
+    return 1
+  else
+    die "Neither curl nor wget is available."
+  fi
+}
+
 detect_platform() {
   local raw_os raw_arch
   raw_os="$(uname -s)"
@@ -87,15 +115,8 @@ install_memoryhub() {
   local asset="memoryhub-${GOOS_TARGET}-${ARCH}"
   local url="${MEMORYHUB_RELEASE_URL}/${asset}"
   log "Downloading ${asset} (${MEMORYHUB_VERSION})..."
-  if command -v curl >/dev/null 2>&1; then
-    curl -fL --retry 3 --connect-timeout 15 -o "$target" "$url" \
-      || die "Failed to download ${url}. Set MEMORYHUB_BIN=/path/to/${asset} or MEMORYHUB_RELEASE_URL to retry."
-  elif command -v wget >/dev/null 2>&1; then
-    wget -q -O "$target" "$url" \
-      || die "Failed to download ${url}. Set MEMORYHUB_BIN=/path/to/${asset} or MEMORYHUB_RELEASE_URL to retry."
-  else
-    die "Neither curl nor wget is available to download memoryhub."
-  fi
+  download_file "$url" "$target" \
+    || die "Failed to download ${url}. Set MEMORYHUB_BIN=/path/to/${asset} or MEMORYHUB_RELEASE_URL to retry."
   chmod +x "$target"
   log "Installed memoryhub -> $target"
 }
@@ -131,15 +152,8 @@ install_syncthing() {
   url="${SYNCTHING_BASE_URL}/${archive_name}"
 
   log "Downloading syncthing ${SYNCTHING_VERSION} (${OS}/${ARCH})..."
-  if command -v curl >/dev/null 2>&1; then
-    curl -fL --retry 3 --connect-timeout 15 -o "${tmp_dir}/${archive_name}" "$url" \
-      || die "Failed to download ${url}. You can set SYNCTHING_BASE_URL to a mirror or install syncthing manually."
-  elif command -v wget >/dev/null 2>&1; then
-    wget -q -O "${tmp_dir}/${archive_name}" "$url" \
-      || die "Failed to download ${url}. You can set SYNCTHING_BASE_URL to a mirror or install syncthing manually."
-  else
-    die "Neither curl nor wget is available to download syncthing."
-  fi
+  download_file "$url" "${tmp_dir}/${archive_name}" \
+    || die "Failed to download ${url}. You can set SYNCTHING_BASE_URL to a mirror or install syncthing manually."
 
   if [[ "$ext" == "zip" ]]; then
     command -v unzip >/dev/null 2>&1 || die "unzip is required on macOS to extract syncthing."
@@ -160,15 +174,32 @@ install_syncthing() {
   log "Installed managed syncthing -> $managed"
 }
 
+ensure_path_rc() {
+  if [[ ":$PATH:" == *":${INSTALL_DIR}:"* ]]; then
+    return
+  fi
+  local line="export PATH=\"${INSTALL_DIR}:\$PATH\""
+  local updated=""
+  for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do
+    if [[ -f "$rc" ]] && ! grep -Fq "$INSTALL_DIR" "$rc" 2>/dev/null; then
+      printf '\n# Added by memoryhub installer\n%s\n' "$line" >> "$rc"
+      updated="$rc"
+    fi
+  done
+  if [[ -n "$updated" ]]; then
+    log "Added ${INSTALL_DIR} to PATH in ${updated} (run: source ${updated})"
+  else
+    printf '\nAdd %s to your PATH if needed:\n  %s\n' "$INSTALL_DIR" "$line"
+  fi
+}
+
 main() {
   detect_platform
   install_memoryhub
   install_syncthing
 
   log "Done!"
-  if [[ ":$PATH:" != *":${INSTALL_DIR}:"* ]]; then
-    printf '\nAdd %s to your PATH if needed:\n  export PATH="%s:$PATH"\n' "$INSTALL_DIR" "$INSTALL_DIR"
-  fi
+  ensure_path_rc
 }
 
 main "$@"

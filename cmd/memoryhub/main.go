@@ -403,12 +403,28 @@ func cmdStatus(paths config.Paths) error {
 	fmt.Printf("Syncthing: healthy=%v\n", st.SyncthingHealthy)
 	fmt.Printf("Remote:    enabled=%v (v1 default off)\n", st.RemoteEnabled)
 	if st.Hub != nil {
-		fmt.Printf("Hub:       %s (%s)\n", st.Hub.ID, strings.Join(st.Hub.Addresses, ", "))
+		connState := "unknown"
+		if st.SyncthingHealthy {
+			if st.PeerConnected[st.Hub.ID] {
+				connState = "connected"
+			} else {
+				connState = "disconnected (check Hub TCP 22000 firewall)"
+			}
+		}
+		fmt.Printf("Hub:       %s (%s) [%s]\n", st.Hub.ID, strings.Join(st.Hub.Addresses, ", "), connState)
 	}
 	if len(st.Peers) > 0 {
 		fmt.Printf("Peers (%d):\n", len(st.Peers))
 		for _, p := range st.Peers {
-			fmt.Printf("  - %s (%s)\n", p.Name, p.ID)
+			if st.SyncthingHealthy {
+				state := "disconnected"
+				if st.PeerConnected[p.ID] {
+					state = "connected"
+				}
+				fmt.Printf("  - %s (%s) [%s]\n", p.Name, p.ID, state)
+			} else {
+				fmt.Printf("  - %s (%s)\n", p.Name, p.ID)
+			}
 		}
 	}
 	if len(st.Spaces) > 0 {

@@ -656,6 +656,8 @@ type StatusReport struct {
 	SyncthingHealthy bool
 	Hub              *config.Peer
 	Peers            []config.Peer
+	PeerConnected    map[string]bool
+	PeerAddress      map[string]string
 	Spaces           []config.Space
 	Mounts           []config.Mount
 	RemoteEnabled    bool
@@ -668,11 +670,28 @@ func Status(paths config.Paths) (*StatusReport, error) {
 	}
 	pid, running := daemon.RunningPID(paths)
 	stHealthy := false
+	peerConn := make(map[string]bool)
+	peerAddr := make(map[string]string)
 	if cfg.Syncthing.GUIAddr != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
 		defer cancel()
-		if err := syncthing.NewClient(cfg.Syncthing).Ping(ctx); err == nil {
+		client := syncthing.NewClient(cfg.Syncthing)
+		if err := client.Ping(ctx); err == nil {
 			stHealthy = true
+			if conns, err := client.Connections(ctx); err == nil {
+				if cfg.Hub != nil {
+					if c, ok := conns.Connections[cfg.Hub.SyncthingID]; ok {
+						peerConn[cfg.Hub.ID] = c.Connected
+						peerAddr[cfg.Hub.ID] = c.Address
+					}
+				}
+				for _, p := range cfg.Peers {
+					if c, ok := conns.Connections[p.SyncthingID]; ok {
+						peerConn[p.ID] = c.Connected
+						peerAddr[p.ID] = c.Address
+					}
+				}
+			}
 		}
 	}
 	return &StatusReport{
@@ -686,6 +705,8 @@ func Status(paths config.Paths) (*StatusReport, error) {
 		SyncthingHealthy: stHealthy,
 		Hub:              cfg.Hub,
 		Peers:            cfg.Peers,
+		PeerConnected:    peerConn,
+		PeerAddress:      peerAddr,
 		Spaces:           cfg.Spaces,
 		Mounts:           cfg.Mounts,
 		RemoteEnabled:    cfg.RemoteAccess.Enabled,
