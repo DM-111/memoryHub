@@ -2,11 +2,35 @@ package syncthing
 
 import (
 	"encoding/xml"
+	"os"
 	"path/filepath"
 	"testing"
 
 	"memoryhub/internal/config"
 )
+
+func TestFindBinaryManagedHome(t *testing.T) {
+	home := filepath.Join(t.TempDir(), "mhub-home")
+	t.Setenv("MEMORYHUB_HOME", home)
+	t.Setenv("MEMORYHUB_SYNCTHING_BIN", "")
+
+	managedDir := filepath.Join(home, ".internal", "bin")
+	if err := os.MkdirAll(managedDir, 0o755); err != nil {
+		t.Fatalf("mkdir managed bin: %v", err)
+	}
+	managedBin := filepath.Join(managedDir, "syncthing")
+	if err := os.WriteFile(managedBin, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatalf("write fake managed syncthing: %v", err)
+	}
+
+	got, err := FindBinary()
+	if err != nil {
+		t.Fatalf("FindBinary: %v", err)
+	}
+	if got != managedBin {
+		t.Fatalf("expected managed syncthing %q, got %q", managedBin, got)
+	}
+}
 
 func TestRenderConfigXMLDirections(t *testing.T) {
 	tmp := t.TempDir()

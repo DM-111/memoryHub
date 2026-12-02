@@ -25,7 +25,11 @@ const (
 	FolderTypeReceiveOnly = "receiveonly"
 )
 
-// FindBinary locates the syncthing executable via MEMORYHUB_SYNCTHING_BIN or PATH.
+// FindBinary locates the syncthing executable in priority order:
+//  1. MEMORYHUB_SYNCTHING_BIN environment variable
+//  2. Managed binary under <MEMORYHUB_HOME>/.internal/bin/syncthing
+//  3. Sibling binary next to the memoryhub executable
+//  4. System PATH
 func FindBinary() (string, error) {
 	if env := strings.TrimSpace(os.Getenv("MEMORYHUB_SYNCTHING_BIN")); env != "" {
 		if _, err := os.Stat(env); err != nil {
@@ -33,9 +37,21 @@ func FindBinary() (string, error) {
 		}
 		return env, nil
 	}
+	if home, err := config.ResolveHome(); err == nil {
+		managed := filepath.Join(config.NewPaths(home).InternalDir(), "bin", "syncthing")
+		if info, err := os.Stat(managed); err == nil && !info.IsDir() {
+			return managed, nil
+		}
+	}
+	if exe, err := os.Executable(); err == nil {
+		sibling := filepath.Join(filepath.Dir(exe), "syncthing")
+		if info, err := os.Stat(sibling); err == nil && !info.IsDir() {
+			return sibling, nil
+		}
+	}
 	bin, err := exec.LookPath("syncthing")
 	if err != nil {
-		return "", errors.New("syncthing binary not found in PATH (install syncthing or set MEMORYHUB_SYNCTHING_BIN)")
+		return "", errors.New("syncthing binary not found (run scripts/install.sh, install syncthing, or set MEMORYHUB_SYNCTHING_BIN)")
 	}
 	return bin, nil
 }

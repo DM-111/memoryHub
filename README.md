@@ -6,16 +6,23 @@
 
 同一个人有多台机器。每台断网也能写自己的知识目录；一台常驻 Lighthouse Hub 汇集全部空间的副本；公共目录（Shared）只从 Hub 只读分发出去。
 
-## 快速构建
+## 快速安装与构建
 
-依赖：Go 1.22+（零外部 Go 模块依赖）；运行时需要本机安装 `syncthing`（macOS: `brew install syncthing`，Ubuntu/Debian: `apt install syncthing`）。
+运行 `scripts/install.sh` 会一站式完成两件事，**不需要用户手动装 Syncthing，也不需要 sudo**：
+1. 安装 `memoryhub` 到 `~/.local/bin/memoryhub`；
+2. 若本机没有 `syncthing`，自动下载对应平台（macOS / Linux）官方二进制并隐藏放到 `~/.memoryhub/.internal/bin/syncthing`。
 
 ```bash
-# 本地编译（macOS）
-go build -o memoryhub ./cmd/memoryhub
+# 方式一：在源码仓库内一键编译并安装（同时自动补齐 syncthing）
+./scripts/install.sh
 
-# 交叉编译给 Lighthouse（Linux amd64）
-GOOS=linux GOARCH=amd64 go build -o memoryhub-linux-amd64 ./cmd/memoryhub
+# 方式二：打包多平台二进制，分发到没有 Go 环境的 Lighthouse 或其他 Mac
+./scripts/build-release.sh
+# 把 dist/memoryhub-linux-amd64 和 dist/install.sh 拷到目标机后执行：
+MEMORYHUB_BIN=./memoryhub-linux-amd64 ./install.sh
+
+# 如国内服务器下载 GitHub 较慢，可指定镜像前缀：
+# SYNCTHING_BASE_URL=https://<mirror>/syncthing/v1.28.1 ./scripts/install.sh
 
 # 运行测试
 go test ./...
