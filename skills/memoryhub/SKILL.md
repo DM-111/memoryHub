@@ -28,19 +28,16 @@ This skill gives an Agent the full local memory loop over the user's `memoryHub`
 
 ## Part 1: When & How to Read (Consume)
 
-### When to Read
-Check `~/.memoryhub/shared/` **before acting** when:
-1. **Starting a non-trivial task** in a familiar workspace/domain where past decisions, preferences, or architecture constraints may apply.
-2. **The user references past work or preferences** (e.g. "按我之前的习惯", "之前踩过的坑", "continue/follow up on...").
-3. **Making environment/tooling/deployment choices** where existing infra details (servers, ports, conventions) may already be recorded.
+### When to Read (Signal-Triggered Only)
+Do **not** scan memory directories on every task. Read `~/.memoryhub/shared/` only when a clear signal appears:
+1. **Explicit history/preference reference** — the user mentions past decisions, habits, other machines, or prior context (e.g. "按我之前的习惯", "之前那台机器", "上次踩过的坑", "continue from...").
+2. **Infrastructure / cross-project decisions** — deploying to personal servers (e.g. Lighthouse), choosing personal tooling/stack, or reusing personal conventions.
+3. **Ambiguous preference check** — facing a choice where the user's established preference would avoid guessing or asking repeatedly.
 
-Skip reading for self-contained, trivial questions (e.g. syntax lookup, isolated math).
-
-### How to Search Efficiently (Avoid Context Bloat)
-1. **Start with filenames / directory listing** in `~/.memoryhub/shared/` (`ls` or `find`) to see available topics.
-2. **Search by keyword or tag** (`rg -i "<keyword>" ~/.memoryhub/shared/`) rather than reading every file.
-3. **Read only the matched files** (or just their `Summary` / relevant sections).
-4. **Fallback for very recent local notes**: If nothing is found in `shared/` and the user is asking about something done recently on this same machine (not yet distilled by the Hub), search `~/.memoryhub/spaces/` (`rg -i "<keyword>" ~/.memoryhub/spaces/`).
+### How to Read Progressively (Avoid Scanning)
+1. **Start at the root index**: check `~/.memoryhub/shared/Index.md` first (1 file read). Follow links and "when to read" notes down `Index.md -> <topic>/Index.md -> <doc>.md`.
+2. **Fallback when `Index.md` does not exist yet**: run a targeted keyword search (`rg -i "<keyword>" ~/.memoryhub/shared/`) and read only matched files.
+3. **Recent local fallback**: if nothing relevant is in `shared/` and the user refers to very recent work done on this same machine (not yet distilled by the Hub), search `~/.memoryhub/spaces/` by keyword (`rg -i "<keyword>" ~/.memoryhub/spaces/`).
 
 ---
 
