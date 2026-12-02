@@ -146,9 +146,11 @@ install_syncthing() {
     tar -xzf "${tmp_dir}/${archive_name}" -C "$tmp_dir"
   fi
 
-  local extracted
-  extracted="$(find "$tmp_dir" -type f -name syncthing | head -n 1)"
-  [[ -n "$extracted" ]] || die "Could not find syncthing binary inside ${archive_name}"
+  local extracted="${tmp_dir}/syncthing-${OS}-${ARCH}-${SYNCTHING_VERSION}/syncthing"
+  if [[ ! -f "$extracted" ]]; then
+    extracted="$(find "$tmp_dir" -maxdepth 2 -type f -name syncthing | head -n 1)"
+  fi
+  [[ -n "$extracted" && -f "$extracted" ]] || die "Could not find syncthing binary inside ${archive_name}"
 
   cp "$extracted" "$managed"
   chmod +x "$managed"
