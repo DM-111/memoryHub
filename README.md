@@ -31,14 +31,14 @@ go test ./...
 ## 快速上手（默认入口全部收口在 `~/.memoryhub/`）
 
 ```bash
-# 1. Lighthouse 上初始化 Hub 并启动后台守护
+# 1. Lighthouse 上初始化 Hub，并一键装好开机自启守护（自动生成 systemd 服务并启动）
 memoryhub init hub --addr tcp://0.0.0.0:22000
-memoryhub daemon start
+memoryhub daemon install
 memoryhub invite create mac-office --addr tcp://<lighthouse-ip>:22000
 
-# 2. 个人电脑上入网（自动挂载 ~/.memoryhub/shared 只读入口）
+# 2. 个人电脑上入网（自动挂载 ~/.memoryhub/shared 只读入口），并一键装好开机自启守护（自动生成 launchd/systemd 服务并启动）
 memoryhub join <invite-token>
-memoryhub daemon start
+memoryhub daemon install
 
 # 3. 回到 Lighthouse 登记节点
 memoryhub node register <receipt-token>
@@ -46,6 +46,9 @@ memoryhub node register <receipt-token>
 # 4. 在个人电脑建知识空间并直接写文件（默认挂载到 ~/.memoryhub/spaces/<id>）
 memoryhub space create work-notes
 memoryhub receipt   # 如为入网后新建的空间，把新回执再在 Hub 执行一次 node register
+
+# 如需卸载开机自启服务：
+memoryhub daemon uninstall
 ```
 
 ## 文档索引

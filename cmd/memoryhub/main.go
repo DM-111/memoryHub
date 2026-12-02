@@ -80,7 +80,7 @@ Usage:
   memoryhub shared mount <path> [--writable]
   memoryhub unmount <path>
 
-  memoryhub daemon start|stop|status|run
+  memoryhub daemon install|uninstall|start|stop|status|run
   memoryhub status
 
 Environment:
@@ -115,7 +115,7 @@ func cmdInit(paths config.Paths, args []string) error {
 		fmt.Printf("Initialized Hub %q (%s)\n", cfg.Identity.Name, cfg.Identity.ID)
 		fmt.Printf("  Network: %s\n", cfg.Identity.NetworkID)
 		fmt.Printf("  Shared:  %s (writable)\n", paths.DefaultSharedMount())
-		fmt.Printf("  Next:    memoryhub daemon start\n")
+		fmt.Printf("  Next:    memoryhub daemon install\n")
 		return nil
 	case config.RoleNode:
 		cfg, err := network.InitNode(paths, opts)
@@ -329,9 +329,28 @@ func cmdUnmount(paths config.Paths, args []string) error {
 
 func cmdDaemon(paths config.Paths, args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: memoryhub daemon <start|stop|status|run>")
+		return errors.New("usage: memoryhub daemon <install|uninstall|start|stop|status|run>")
 	}
 	switch args[0] {
+	case "install":
+		res, err := daemon.InstallService(paths)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Installed auto-start service (%s): %s\n", res.Manager, res.ServiceFile)
+		if res.Warning != "" {
+			fmt.Printf("Warning: %s\n", res.Warning)
+		} else if res.Started {
+			fmt.Println("Service is enabled on boot and running now.")
+		}
+		return nil
+	case "uninstall":
+		removed, err := daemon.UninstallService()
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Removed auto-start service: %s\n", removed)
+		return nil
 	case "run":
 		return daemon.RunForeground(context.Background(), paths, os.Stdout)
 	case "start":
