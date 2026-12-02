@@ -1,0 +1,28 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Local runtime state & secrets (never commit keys, invites, receipts, or synced data)
+.env
+.env.*
+*.key
+*.pem
+data/
+state/
+tmp/
+
+# Build & dependencies (language-agnostic placeholders)
+node_modules/
+dist/
+build/
+target/
+__pycache__/
+*.pyc
+.venv/
