@@ -11,6 +11,7 @@
 ## 文档索引
 
 - [docs/PRD.md](./docs/PRD.md) — memoryHub v1 产品需求与规格文档（含目标、已拍板决策、领域模型、核心机制、验收标准与实现红线）。
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — memoryHub v1 技术架构设计（Go 单二进制、Syncthing 封装、默认目录布局、Ed25519 离线入网与 CLI 命令面）。
 
 ## 变更原则
 
