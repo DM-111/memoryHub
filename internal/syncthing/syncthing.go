@@ -79,14 +79,14 @@ func EnsureIdentity(stDir string) (string, error) {
 
 	certPath := filepath.Join(stDir, "cert.pem")
 	if _, err := os.Stat(certPath); errors.Is(err, os.ErrNotExist) {
-		cmd := exec.Command(bin, "generate", "--config", stDir, "--data", stDir)
+		cmd := exec.Command(bin, "generate", "--home", stDir)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return "", fmt.Errorf("syncthing generate failed: %w: %s", err, strings.TrimSpace(string(out)))
 		}
 	}
 
-	cmd := exec.Command(bin, "device-id", "--config", stDir, "--data", stDir)
+	cmd := exec.Command(bin, "device-id", "--home", stDir)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("syncthing device-id failed: %w: %s", err, strings.TrimSpace(string(out)))
@@ -482,8 +482,7 @@ func StartProcess(ctx context.Context, stDir string, logOut io.Writer) (*exec.Cm
 		"serve",
 		"--no-browser",
 		"--no-restart",
-		"--config", stDir,
-		"--data", stDir,
+		"--home", stDir,
 	)
 	cmd.Stdout = logOut
 	cmd.Stderr = logOut

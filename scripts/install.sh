@@ -61,7 +61,9 @@ install_memoryhub() {
 
   if [[ -n "${MEMORYHUB_BIN:-}" ]]; then
     [[ -f "$MEMORYHUB_BIN" ]] || die "MEMORYHUB_BIN not found: $MEMORYHUB_BIN"
-    cp "$MEMORYHUB_BIN" "$target"
+    if [[ ! ( -e "$target" && "$MEMORYHUB_BIN" -ef "$target" ) ]]; then
+      cp "$MEMORYHUB_BIN" "$target"
+    fi
     chmod +x "$target"
     log "Installed prebuilt memoryhub -> $target"
     return
