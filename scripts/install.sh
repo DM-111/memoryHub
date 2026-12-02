@@ -7,16 +7,24 @@ set -euo pipefail
 #   2. syncthing binary (if not already present) -> ${MEMORYHUB_HOME:-$HOME/.memoryhub}/.internal/bin/syncthing
 #
 # Optional environment variables:
-#   INSTALL_DIR        Target directory for memoryhub CLI (default: $HOME/.local/bin)
-#   MEMORYHUB_HOME     memoryHub home directory (default: $HOME/.memoryhub)
-#   MEMORYHUB_BIN      Prebuilt memoryhub binary path (if omitted, builds from repo source)
-#   SYNCTHING_VERSION  Syncthing version to download (default: v1.28.1)
-#   SYNCTHING_BASE_URL Base download URL override (useful for private mirrors)
-#   SKIP_SYNCTHING     Set to 1 to skip syncthing installation
+#   INSTALL_DIR               Target directory for memoryhub CLI (default: $HOME/.local/bin)
+#   MEMORYHUB_HOME            memoryHub home directory (default: $HOME/.memoryhub)
+#   MEMORYHUB_BIN             Prebuilt memoryhub binary path (if omitted, builds from repo source or downloads release)
+#   MEMORYHUB_VERSION         Release tag to download when not building from source (default: latest)
+#   MEMORYHUB_RELEASE_URL     Base URL override for memoryhub release binaries
+#   SYNCTHING_VERSION         Syncthing version to download (default: v1.28.1)
+#   SYNCTHING_BASE_URL        Base download URL override (useful for private mirrors)
+#   SKIP_SYNCTHING            Set to 1 to skip syncthing installation
 
 INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
 MEMORYHUB_HOME="${MEMORYHUB_HOME:-$HOME/.memoryhub}"
 MANAGED_BIN_DIR="${MEMORYHUB_HOME}/.internal/bin"
+MEMORYHUB_VERSION="${MEMORYHUB_VERSION:-latest}"
+if [[ "$MEMORYHUB_VERSION" == "latest" ]]; then
+  MEMORYHUB_RELEASE_URL="${MEMORYHUB_RELEASE_URL:-https://github.com/DM-111/memoryHub/releases/latest/download}"
+else
+  MEMORYHUB_RELEASE_URL="${MEMORYHUB_RELEASE_URL:-https://github.com/DM-111/memoryHub/releases/download/${MEMORYHUB_VERSION}}"
+fi
 SYNCTHING_VERSION="${SYNCTHING_VERSION:-v1.28.1}"
 SYNCTHING_BASE_URL="${SYNCTHING_BASE_URL:-https://github.com/syncthing/syncthing/releases/download/${SYNCTHING_VERSION}}"
 
@@ -35,8 +43,8 @@ detect_platform() {
   raw_arch="$(uname -m)"
 
   case "$raw_os" in
-    Darwin) OS="macos" ;;
-    Linux)  OS="linux" ;;
+    Darwin) OS="macos"; GOOS_TARGET="darwin" ;;
+    Linux)  OS="linux"; GOOS_TARGET="linux" ;;
     *)      die "Unsupported OS: $raw_os" ;;
   esac
 
@@ -59,19 +67,35 @@ install_memoryhub() {
     return
   fi
 
-  local script_dir repo_root
-  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  repo_root="$(cd "${script_dir}/.." && pwd)"
+  local script_src="${BASH_SOURCE[0]:-}"
+  if [[ -n "$script_src" && -f "$script_src" ]]; then
+    local script_dir repo_root
+    script_dir="$(cd "$(dirname "$script_src")" && pwd)"
+    repo_root="$(cd "${script_dir}/.." && pwd)"
 
-  if [[ -f "${repo_root}/go.mod" ]] && command -v go >/dev/null 2>&1; then
-    log "Building memoryhub from source (${repo_root})..."
-    (cd "$repo_root" && go build -o "$target" ./cmd/memoryhub)
-    chmod +x "$target"
-    log "Built and installed memoryhub -> $target"
-    return
+    if [[ -f "${repo_root}/go.mod" ]] && command -v go >/dev/null 2>&1; then
+      log "Building memoryhub from source (${repo_root})..."
+      (cd "$repo_root" && go build -o "$target" ./cmd/memoryhub)
+      chmod +x "$target"
+      log "Built and installed memoryhub -> $target"
+      return
+    fi
   fi
 
-  die "No MEMORYHUB_BIN provided and cannot build from source (go or go.mod not found). Set MEMORYHUB_BIN=/path/to/memoryhub and retry."
+  local asset="memoryhub-${GOOS_TARGET}-${ARCH}"
+  local url="${MEMORYHUB_RELEASE_URL}/${asset}"
+  log "Downloading ${asset} (${MEMORYHUB_VERSION})..."
+  if command -v curl >/dev/null 2>&1; then
+    curl -fL --retry 3 --connect-timeout 15 -o "$target" "$url" \
+      || die "Failed to download ${url}. Set MEMORYHUB_BIN=/path/to/${asset} or MEMORYHUB_RELEASE_URL to retry."
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -O "$target" "$url" \
+      || die "Failed to download ${url}. Set MEMORYHUB_BIN=/path/to/${asset} or MEMORYHUB_RELEASE_URL to retry."
+  else
+    die "Neither curl nor wget is available to download memoryhub."
+  fi
+  chmod +x "$target"
+  log "Installed memoryhub -> $target"
 }
 
 install_syncthing() {
@@ -94,7 +118,6 @@ install_syncthing() {
   mkdir -p "$MANAGED_BIN_DIR"
   local tmp_dir archive_name ext url
   tmp_dir="$(mktemp -d)"
-  trap 'rm -rf "$tmp_dir"' EXIT
 
   if [[ "$OS" == "macos" ]]; then
     ext="zip"
@@ -129,6 +152,7 @@ install_syncthing() {
 
   cp "$extracted" "$managed"
   chmod +x "$managed"
+  rm -rf "$tmp_dir"
   log "Installed managed syncthing -> $managed"
 }
 
