@@ -1,11 +1,13 @@
 ---
 name: memoryhub
-description: Capture raw session memories (with metadata and Summary) to the local memoryHub writable space (~/.memoryhub/spaces/<space-id>/) and read distilled shared knowledge from ~/.memoryhub/shared/. Use at the end of a task/conversation or whenever important decisions, preferences, pitfalls, or reusable facts emerge.
+description: Read distilled shared knowledge from ~/.memoryhub/shared/ (and recent local raw notes if needed) and capture raw session memories (with metadata and Summary) to ~/.memoryhub/spaces/<space-id>/. Use at the start of a task to recall context/preferences and at the end of a task (or when key decisions, pitfalls, or facts emerge) to persist raw memories.
 ---
 
-# memoryHub Raw Memory Capture
+# memoryHub Memory Skill (Read & Write)
 
-This skill lets an Agent **read shared knowledge** and **write raw, high-signal memories** into the user's local `memoryHub` directories.
+This skill gives an Agent the full local memory loop over the user's `memoryHub` directories:
+1. **Consume (Read)** distilled cross-machine knowledge from `~/.memoryhub/shared/`.
+2. **Capture (Write)** raw, high-signal session memories to `~/.memoryhub/spaces/<space-id>/`.
 
 - **Distillation / cleaning happens on the Hub**, not here. Keep local writes **raw, fast, and faithful**.
 - **Transport happens automatically** via the background `memoryhub daemon`. Never run `git commit` or `memoryhub` sync commands when saving a memory.
@@ -15,7 +17,7 @@ This skill lets an Agent **read shared knowledge** and **write raw, high-signal 
 ## Directory Contract
 
 - **Read shared knowledge (read-only)**: `~/.memoryhub/shared/`
-  - Check here when you need cross-machine background, user conventions, or distilled knowledge.
+  - Primary source of distilled, cross-machine knowledge, user preferences, and verified conventions.
   - **Never** write to `~/.memoryhub/shared/` on a normal node (it is read-only `0444`).
 - **Write raw memories (read-write)**: `~/.memoryhub/spaces/<space-id>/`
   - Discover available spaces via `ls ~/.memoryhub/spaces/` (e.g. `work-notes`).
@@ -24,7 +26,25 @@ This skill lets an Agent **read shared knowledge** and **write raw, high-signal 
 
 ---
 
-## When to Write
+## Part 1: When & How to Read (Consume)
+
+### When to Read
+Check `~/.memoryhub/shared/` **before acting** when:
+1. **Starting a non-trivial task** in a familiar workspace/domain where past decisions, preferences, or architecture constraints may apply.
+2. **The user references past work or preferences** (e.g. "按我之前的习惯", "之前踩过的坑", "continue/follow up on...").
+3. **Making environment/tooling/deployment choices** where existing infra details (servers, ports, conventions) may already be recorded.
+
+Skip reading for self-contained, trivial questions (e.g. syntax lookup, isolated math).
+
+### How to Search Efficiently (Avoid Context Bloat)
+1. **Start with filenames / directory listing** in `~/.memoryhub/shared/` (`ls` or `find`) to see available topics.
+2. **Search by keyword or tag** (`rg -i "<keyword>" ~/.memoryhub/shared/`) rather than reading every file.
+3. **Read only the matched files** (or just their `Summary` / relevant sections).
+4. **Fallback for very recent local notes**: If nothing is found in `shared/` and the user is asking about something done recently on this same machine (not yet distilled by the Hub), search `~/.memoryhub/spaces/` (`rg -i "<keyword>" ~/.memoryhub/spaces/`).
+
+---
+
+## Part 2: When & How to Write (Capture)
 
 Capture a raw memory **at the end of a task** (or right when a key takeaway is finalized) if the session produced any of:
 1. **Decisions** — architectural, product, or workflow choices and why.
