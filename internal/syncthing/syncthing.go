@@ -3,7 +3,10 @@ package syncthing
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/base32"
 	"encoding/json"
+	"encoding/pem"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -67,7 +70,7 @@ func AllocateLocalPort() (int, error) {
 }
 
 // EnsureIdentity initializes Syncthing's home directory and returns its Device ID.
-// If syncthing is installed, it invokes `syncthing generate` and `syncthing device-id`.
+// If syncthing is installed, it invokes `syncthing generate` and derives the Device ID from cert.pem.
 func EnsureIdentity(stDir string) (string, error) {
 	if err := os.MkdirAll(stDir, 0o700); err != nil {
 		return "", fmt.Errorf("create syncthing dir: %w", err)
@@ -86,16 +89,61 @@ func EnsureIdentity(stDir string) (string, error) {
 		}
 	}
 
-	cmd := exec.Command(bin, "device-id", "--home", stDir)
-	out, err := cmd.CombinedOutput()
+	return DeviceIDFromCert(certPath)
+}
+
+const base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+
+// DeviceIDFromCert computes the standard Syncthing Device ID from a PEM certificate file.
+func DeviceIDFromCert(certPath string) (string, error) {
+	raw, err := os.ReadFile(certPath)
 	if err != nil {
-		return "", fmt.Errorf("syncthing device-id failed: %w: %s", err, strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("read syncthing cert.pem: %w", err)
 	}
-	id := strings.TrimSpace(string(out))
-	if id == "" {
-		return "", errors.New("syncthing returned empty device ID")
+	block, _ := pem.Decode(raw)
+	if block == nil || len(block.Bytes) == 0 {
+		return "", fmt.Errorf("invalid PEM in %s", certPath)
 	}
-	return id, nil
+	sum := sha256.Sum256(block.Bytes)
+	b32 := base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(sum[:])
+	if len(b32) != 52 {
+		return "", fmt.Errorf("unexpected base32 length %d", len(b32))
+	}
+
+	var parts []string
+	for i := 0; i < 4; i++ {
+		chunk := b32[i*13 : (i+1)*13]
+		check, err := luhn32CheckDigit(chunk)
+		if err != nil {
+			return "", err
+		}
+		full := chunk + string(check)
+		parts = append(parts, full[:7], full[7:])
+	}
+	return strings.Join(parts, "-"), nil
+}
+
+func luhn32CheckDigit(s string) (byte, error) {
+	factor := 1
+	sum := 0
+	const n = 32
+	for i := 0; i < len(s); i++ {
+		codePoint := strings.IndexByte(base32Alphabet, s[i])
+		if codePoint < 0 {
+			return 0, fmt.Errorf("invalid base32 char %q", s[i])
+		}
+		addend := factor * codePoint
+		if factor == 2 {
+			factor = 1
+		} else {
+			factor = 2
+		}
+		addend = (addend / n) + (addend % n)
+		sum += addend
+	}
+	remainder := sum % n
+	checkCodePoint := (n - remainder) % n
+	return base32Alphabet[checkCodePoint], nil
 }
 
 // XML structs for generating a clean, deterministic Syncthing config.xml.
